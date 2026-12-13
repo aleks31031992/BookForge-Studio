@@ -26,10 +26,15 @@ bool has_root(const std::string& bytes, const char* name, const char* ns, bool u
     std::vector<xml::CollectedError> errors;
     const std::unique_ptr<xmlDoc, DocDeleter> doc(
         xml::parse_memory(bytes, nullptr, nullptr, errors));
-    if (!doc || (utf8 && doc->encoding != nullptr &&
-                 xmlStrcasecmp(doc->encoding, BAD_CAST "UTF-8") != 0 &&
-                 xmlStrcasecmp(doc->encoding, BAD_CAST "UTF8") != 0)) {
+    if (!doc) {
         return false;
+    }
+    if (utf8 && doc->encoding != nullptr) {
+        const bool named_utf8 = xmlStrcasecmp(doc->encoding, BAD_CAST "UTF-8") == 0;
+        const bool named_utf8_short = xmlStrcasecmp(doc->encoding, BAD_CAST "UTF8") == 0;
+        if (!named_utf8 && !named_utf8_short) {
+            return false;
+        }
     }
     const auto* root = xmlDocGetRootElement(doc.get());
     return root != nullptr && root->ns != nullptr &&
@@ -59,7 +64,8 @@ bool css_charset_utf8(std::string_view bytes) {
 }
 
 bool xhtml_name(const std::string& filename) {
-    return filename.ends_with(".xhtml") || filename.ends_with(".html") || filename.ends_with(".htm");
+    const bool html = filename.ends_with(".html") || filename.ends_with(".htm");
+    return html || filename.ends_with(".xhtml");
 }
 
 }  // namespace
@@ -111,10 +117,11 @@ const std::string& NativeBook::read(const std::string& name) const {
 bool NativeBook::editable(const std::string& name) const {
     const auto it = payloads_.find(name);
     const auto filename = folded_name(name);
-    return it != payloads_.end() && name != package_path_ &&
-           !filename.starts_with("meta-inf/") &&
-           (xhtml_name(filename) || filename.ends_with(".css")) &&
-           it->second.size() <= kMaxEditorTextBytes && utf8_text(it->second);
+    if (it == payloads_.end() || name == package_path_ || filename.starts_with("meta-inf/")) {
+        return false;
+    }
+    const bool is_text = xhtml_name(filename) || filename.ends_with(".css");
+    return is_text && it->second.size() <= kMaxEditorTextBytes && utf8_text(it->second);
 }
 
 const std::string& NativeBook::text_for_edit(const std::string& name) const {
