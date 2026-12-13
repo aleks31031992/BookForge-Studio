@@ -15,6 +15,7 @@
 #include <mfbe/document_session.hpp>
 #include <mfbe/docx.hpp>
 #include <mfbe/epub.hpp>
+#include <mfbe/epub_native.hpp>
 #include <mfbe/exclusions.hpp>
 #include <mfbe/fbd_package.hpp>
 #include <mfbe/file_watch.hpp>
@@ -72,6 +73,10 @@ struct Services {
         std::mutex mutex;
         std::map<std::string, epub::Source> sources;
         std::map<std::string, std::unique_ptr<epub::Writer>> writers;
+        // One independent, memory-bounded native workspace per editor window.
+        std::unique_ptr<epub::NativeBook> native;
+        std::string native_token;
+        std::string native_path;
     } epub;
 
     // Feature 014 (pdf.export.*, contracts/rpc-api.md): the PDF exports under way, by token. Each

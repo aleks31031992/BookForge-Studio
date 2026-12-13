@@ -91,6 +91,7 @@ export const MAIN_MENU: readonly MenuSpec[] = [
       cmd('file.new'),
       cmd('file.newPackage'),
       cmd('file.open'),
+      cmd('file.openNativeEpub'),
       cmd('file.save'),
       cmd('file.saveAs'),
       cmd('file.validate'),

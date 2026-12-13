@@ -3,7 +3,8 @@
   "menu": {
     "file": {
       "importEpub": "E&PUB File...",
-      "exportEpub": "Export as EP&UB..."
+      "exportEpub": "Export as EP&UB...",
+      "openNativeEpub": "Edit EPUB directly..."
     }
   },
   "cmd": {
@@ -15,6 +16,10 @@
       "exportEpub": {
         "tooltip": "Export as EPUB",
         "description": "Write the book as a valid EPUB 3.3 file that older reading devices can open too"
+      },
+      "openNativeEpub": {
+        "tooltip": "Open native EPUB editor",
+        "description": "Edit XHTML and CSS inside an EPUB without converting it to FB2"
       }
     }
   },
@@ -89,6 +94,30 @@
       "zipBomb": "the archive unpacks to far more than it holds and is not read.",
       "tooManyEntries": "the archive holds too many files.",
       "encryptedZip": "the archive is protected by a password."
+    },
+    "native": {
+      "visual": "Visual",
+      "code": "Code",
+      "visualUnavailable": "Visual mode is unavailable for this file. Use Code.",
+      "imagePlaceholder": "Image",
+      "visualHint": "Text editing preview. Existing styles and images are preserved in the file; use Code for structural edits.",
+      "title": "Native EPUB editor",
+      "resources": "Book resources",
+      "filter": "Filter resources",
+      "chooseResource": "Select an XHTML or CSS file",
+      "source": "Edit UTF-8 source",
+      "readOnly": "Read-only resource: {{name}}",
+      "saveCopy": "Save copy...",
+      "close": "Close EPUB",
+      "openFailed": "Cannot open the EPUB for native editing. Check that the archive is valid, unprotected and within the 256 MiB unpacked limit.",
+      "editFailed": "The change was not applied. Check the XHTML syntax, UTF-8 encoding and 2 MiB text limit.",
+      "readFailed": "Cannot read this resource as editable UTF-8 text.",
+      "saveFailed": "Cannot save the EPUB copy. Choose a different .epub path from the original.",
+      "discard": "Discard changes to the EPUB that have not been saved to a copy?",
+      "working": "Working…",
+      "modified": "Unsaved EPUB changes",
+      "saved": "Copy saved: {{path}}",
+      "ready": "Select a resource. Only UTF-8 XHTML and CSS files up to 2 MiB can be edited."
     }
   }
 }

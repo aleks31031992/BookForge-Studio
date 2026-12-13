@@ -28,6 +28,7 @@
 #include <mfbe/atomic_file.hpp>
 #include <mfbe/binary_store.hpp>
 #include <mfbe/epub.hpp>
+#include <mfbe/epub_native.hpp>
 #include <mfbe/image_probe.hpp>
 #include <mfbe/images.hpp>
 #include <mfbe/json_codec.hpp>
@@ -39,6 +40,7 @@
 #include <memory>
 #include <random>
 #include <string>
+#include <utility>
 
 namespace mfbe::server {
 namespace {
@@ -178,6 +180,96 @@ void upload_entry(LoopbackServer& server, Services& services, uWS::HttpResponse<
     });
 }
 
+// Caller holds the EPUB mutex. The import/export tokens never access the native snapshot.
+epub::NativeBook& require_native(Services& services, const json& params) {
+    if (!services.epub.native ||
+        rpc::params::string(params, "token") != services.epub.native_token) {
+        throw refused("epub.unknownToken");
+    }
+    return *services.epub.native;
+}
+
+void register_native_epub_handlers(rpc::RpcRouter& router, Services& services) {
+    router.add_method("epub.native.open", [&services](const json& params, rpc::RpcContext&) {
+        const auto path = rpc::params::string(params, "path");
+        std::unique_ptr<epub::NativeBook> book;
+        try {
+            book = std::make_unique<epub::NativeBook>(
+                epub::NativeBook::load(platform::path_from_utf8(path)));
+        } catch (const std::exception&) {
+            // Do not put raw XML or resource names in diagnostics.
+            throw refused("epub.nativeOpen");
+        }
+        json entries = json::array();
+        for (const auto& name : book->entries()) {
+            entries.push_back({{"name", name},
+                               {"size", book->read(name).size()},
+                               {"editable", book->editable(name)}});
+        }
+        const auto token = new_token();
+        json out{{"token", token}, {"version", book->version()}, {"entries", std::move(entries)}};
+        std::lock_guard lock(services.epub.mutex);
+        services.epub.native = std::move(book);
+        services.epub.native_token = token;
+        services.epub.native_path = path;
+        return out;
+    });
+
+    router.add_method("epub.native.read", [&services](const json& params, rpc::RpcContext&) {
+        const auto name = rpc::params::string(params, "name");
+        std::lock_guard lock(services.epub.mutex);
+        auto& book = require_native(services, params);
+        try {
+            return json{{"text", book.text_for_edit(name)}};
+        } catch (const std::exception&) {
+            throw refused("epub.nativeRead");
+        }
+    });
+
+    router.add_method("epub.native.replace", [&services](const json& params, rpc::RpcContext&) {
+        const auto name = rpc::params::string(params, "name");
+        auto text = rpc::params::string(params, "text");
+        std::lock_guard lock(services.epub.mutex);
+        auto& book = require_native(services, params);
+        try {
+            book.replace_text(name, std::move(text));
+        } catch (const std::exception&) {
+            throw write_failed("epub.nativeEdit");
+        }
+        return json::object();
+    });
+
+    router.add_method("epub.native.saveAs", [&services](const json& params, rpc::RpcContext&) {
+        const auto path = rpc::params::string(params, "path");
+        const auto target = platform::path_from_utf8(path);
+        std::lock_guard lock(services.epub.mutex);
+        const auto& book = require_native(services, params);
+        if (platform::same_file_path(services.epub.native_path, path) ||
+            same_file(target, services.epub.native_path)) {
+            throw write_failed("epub.targetIsSource");
+        }
+        if (epub::folded_name(platform::utf8_from_path(target.extension())) != ".epub") {
+            throw write_failed("epub.nativeTarget");
+        }
+        try {
+            return json{{"bytes", book.save_as(target)}};
+        } catch (const std::exception&) {
+            throw write_failed("epub.ioError");
+        }
+    });
+
+    router.add_method("epub.native.close", [&services](const json& params, rpc::RpcContext&) {
+        const auto token = rpc::params::string(params, "token");
+        std::lock_guard lock(services.epub.mutex);
+        if (token == services.epub.native_token) {
+            services.epub.native.reset();
+            services.epub.native_token.clear();
+            services.epub.native_path.clear();
+        }
+        return json::object();
+    });
+}
+
 }  // namespace
 
 void register_epub_http(LoopbackServer& server, Services& services) {
@@ -191,6 +283,7 @@ void register_epub_http(LoopbackServer& server, Services& services) {
 }
 
 void register_epub_handlers(rpc::RpcRouter& router, Services& services) {
+    register_native_epub_handlers(router, services);
     router.add_method("epub.open", [&services](const json& params, rpc::RpcContext&) {
         const std::string path = rpc::params::string(params, "path");
         epub::Source source;

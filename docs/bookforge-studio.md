@@ -50,3 +50,33 @@ The native model has no RPC/UI entry point in this stage.
 4. Shared spelling, scripts with the existing restricted execution boundary, application
    settings, new project branding and opt-in GitHub updates. Only publish separate packages
    after baseline tests and both FB2/EPUB acceptance tests pass.
+
+## Stage 2a: native source workspace and local RPC
+
+A separate File > Edit EPUB command opens an existing EPUB in a full-window modal workspace.
+The open FB2 document, undo history and settings remain untouched. Do not alter the existing
+File > Import EPUB or File > Open FB2 behavior until the integrated multi-format store is ready.
+
+RPC (authenticated existing loopback channel, independent of `epub.open` import):
+- `epub.native.open({path}) -> {token, version, entries: [{name, size, editable}]}`:
+  one bounded native session per application window. A successful new open replaces the
+  previous snapshot; a failed open does not. Each call after opening checks the token.
+- `epub.native.read({token,name}) -> {text}`: only editable text entries, UTF-8 bytes
+  without NUL, maximum 2 MiB per file for the initial source editor. No rendering or execution.
+- `epub.native.replace({token,name,text}) -> {}`: validate and update the entry; reject invalid
+  XHTML and non-UTF-8 text, leave the previous bytes intact on error.
+- `epub.native.saveAs({token,path}) -> {bytes}`: atomic output to a different .epub file;
+  refuse the source itself (including existing equivalent filesystem paths).
+- `epub.native.close({token}) -> {}`: idempotently discard the matching snapshot.
+
+The UI lists archive paths and identifies editable XHTML/CSS resources. Edits stay in the
+workspace and are applied before switching resources or saving; a failed apply prevents the
+switch/save. The Save Copy action prompts for a different file, then keeps the workspace open.
+Closing with unapplied or unsaved changes requires explicit confirmation. The initial visual text view renders a limited, inert XHTML subset, edits existing text nodes,
+and preserves the rest of the XML. It does not load book CSS or images. The source editor
+remains available for structural edits and larger documents. XML serialization may normalize
+syntax after visual edits; simply opening or switching modes does not change the bytes.
+No changes to the current FB2 document and no remote content requests.
+
+Tests: RPC token isolation, invalid edits, source preservation, save/reopen, close;
+real UI journey with English labels, a changed XHTML page, save copy and return to FB2.

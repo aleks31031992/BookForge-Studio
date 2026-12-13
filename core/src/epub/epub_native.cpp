@@ -22,17 +22,44 @@ struct DocDeleter {
     void operator()(xmlDocPtr doc) const { xmlFreeDoc(doc); }
 };
 
-bool has_root(const std::string& bytes, const char* name, const char* ns) {
+bool has_root(const std::string& bytes, const char* name, const char* ns, bool utf8 = false) {
     std::vector<xml::CollectedError> errors;
     const std::unique_ptr<xmlDoc, DocDeleter> doc(
         xml::parse_memory(bytes, nullptr, nullptr, errors));
-    if (!doc) {
+    if (!doc || (utf8 && doc->encoding != nullptr &&
+                 xmlStrcasecmp(doc->encoding, BAD_CAST "UTF-8") != 0 &&
+                 xmlStrcasecmp(doc->encoding, BAD_CAST "UTF8") != 0)) {
         return false;
     }
     const auto* root = xmlDocGetRootElement(doc.get());
     return root != nullptr && root->ns != nullptr &&
            xmlStrEqual(root->name, reinterpret_cast<const xmlChar*>(name)) != 0 &&
            xmlStrEqual(root->ns->href, reinterpret_cast<const xmlChar*>(ns)) != 0;
+}
+
+bool utf8_text(const std::string& bytes) {
+    return bytes.find('\0') == std::string::npos &&
+           xmlCheckUTF8(reinterpret_cast<const xmlChar*>(bytes.c_str())) != 0;
+}
+
+bool css_charset_utf8(std::string_view bytes) {
+    if (bytes.starts_with("\xEF\xBB\xBF")) {
+        bytes.remove_prefix(3);
+    }
+    constexpr std::string_view prefix = "@charset \"";
+    if (!bytes.starts_with(prefix)) {
+        return true;
+    }
+    const auto end = bytes.find('"', prefix.size());
+    if (end == std::string_view::npos) {
+        return false;
+    }
+    const auto encoding = folded_name(bytes.substr(prefix.size(), end - prefix.size()));
+    return encoding == "utf-8" || encoding == "utf8";
+}
+
+bool xhtml_name(const std::string& filename) {
+    return filename.ends_with(".xhtml") || filename.ends_with(".html") || filename.ends_with(".htm");
 }
 
 }  // namespace
@@ -81,25 +108,35 @@ const std::string& NativeBook::read(const std::string& name) const {
     return payloads_.at(name);
 }
 
+bool NativeBook::editable(const std::string& name) const {
+    const auto it = payloads_.find(name);
+    const auto filename = folded_name(name);
+    return it != payloads_.end() && name != package_path_ &&
+           !filename.starts_with("meta-inf/") &&
+           (xhtml_name(filename) || filename.ends_with(".css")) &&
+           it->second.size() <= kMaxEditorTextBytes && utf8_text(it->second);
+}
+
+const std::string& NativeBook::text_for_edit(const std::string& name) const {
+    if (!editable(name)) {
+        throw std::invalid_argument("resource is not editable UTF-8 text");
+    }
+    return read(name);
+}
+
 void NativeBook::replace_text(const std::string& name, std::string bytes) {
     auto& old = payloads_.at(name);
     const auto filename = folded_name(name);
-    if (name == package_path_ || filename.starts_with("meta-inf/") ||
+    if (!editable(name) || bytes.size() > kMaxEditorTextBytes || !utf8_text(bytes) ||
         bytes.size() > kMaxSnapshotBytes - (bytes_ - old.size())) {
         throw std::invalid_argument("resource cannot be replaced");
     }
-    if (filename.ends_with(".xhtml") || filename.ends_with(".html") ||
-        filename.ends_with(".htm")) {
-        if (!has_root(bytes, "html", "http://www.w3.org/1999/xhtml")) {
+    if (xhtml_name(filename)) {
+        if (!has_root(bytes, "html", "http://www.w3.org/1999/xhtml", true)) {
             throw std::invalid_argument("invalid XHTML resource");
         }
-    } else if (filename.ends_with(".css")) {
-        if (bytes.find('\0') != std::string::npos ||
-            xmlCheckUTF8(reinterpret_cast<const xmlChar*>(bytes.c_str())) == 0) {
-            throw std::invalid_argument("CSS must be UTF-8 without NUL bytes");
-        }
-    } else {
-        throw std::invalid_argument("resource is not XHTML or CSS");
+    } else if (!css_charset_utf8(bytes)) {
+        throw std::invalid_argument("CSS encoding must be UTF-8");
     }
     bytes_ = bytes_ - old.size() + bytes.size();
     old = std::move(bytes);

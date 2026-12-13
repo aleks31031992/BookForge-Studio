@@ -62,6 +62,16 @@ const connectedWithDocument = (ctx: CommandContext): boolean =>
   ctx.store.getState().document !== null;
 
 export function registerEpubFeature(commands: CommandRegistry, files: FileFeature): void {
+  commands.register({
+    id: 'file.openNativeEpub',
+    group: 'file',
+    ...cmdKeys('file.openNativeEpub', 'menu.file.openNativeEpub'),
+    enabled: (ctx) => ctx.rpc !== null && ctx.store.getState().connection === 'connected',
+    run: async (ctx) => {
+      const { openNativeEpub } = await import('../epubNative/open');
+      await openNativeEpub(ctx);
+    },
+  });
   commands.replace({
     id: IMPORT_EPUB_COMMAND,
     group: 'file',

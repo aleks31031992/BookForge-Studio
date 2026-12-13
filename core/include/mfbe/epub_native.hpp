@@ -21,6 +21,9 @@ public:
     const std::vector<std::string>& entries() const { return entries_; }
 
     const std::string& read(const std::string& name) const;
+    static constexpr std::uint64_t kMaxEditorTextBytes = 2ull << 20;
+    bool editable(const std::string& name) const;
+    const std::string& text_for_edit(const std::string& name) const;
     // Replaces only an existing XHTML/HTML/CSS resource. Throws without changing data on failure.
     void replace_text(const std::string& name, std::string bytes);
     // Atomic output; every unmodified entry keeps its uncompressed bytes.

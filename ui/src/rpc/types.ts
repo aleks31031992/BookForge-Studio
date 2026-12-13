@@ -1734,6 +1734,23 @@ export interface RpcMethods {
   };
   'epub.write.commit': { params: { token: string }; result: { bytes: number } };
   'epub.write.abort': { params: { token: string }; result: Record<string, never> };
+  // BookForge Studio: native editing, separate from the EPUB-to-FB2 conversion.
+  'epub.native.open': {
+    params: { path: string };
+    result: {
+      token: string;
+      version: string;
+      entries: { name: string; size: number; editable: boolean }[];
+    };
+  };
+  'epub.native.read': { params: { token: string; name: string }; result: { text: string } };
+  'epub.native.replace': {
+    params: { token: string; name: string; text: string };
+    result: Record<string, never>;
+  };
+  'epub.native.saveAs': { params: { token: string; path: string }; result: { bytes: number } };
+  'epub.native.close': { params: { token: string }; result: Record<string, never> };
+
   /** Feature 018 (contracts/rpc-api.md §2): MOBI / KF8 export session. */
   'mobi.write.begin': {
     params: { docId: string; path: string; format: MobiFormat; zip: boolean };
