@@ -200,6 +200,11 @@
       "tooltip": "Open",
       "description": "Open an existing document"
     },
+    "file.openNativeEpub": {
+      "label": "Edit EPUB directly...",
+      "tooltip": "Open native EPUB editor",
+      "description": "Edit XHTML and CSS inside an EPUB without converting it to FB2"
+    },
     "file.save": {
       "label": "&Save",
       "tooltip": "Save",
@@ -972,6 +977,11 @@
       "tooltip": "Открыть",
       "description": "Открыть документ"
     },
+    "file.openNativeEpub": {
+      "label": "Редактировать EPUB напрямую...",
+      "tooltip": "Открыть редактор EPUB",
+      "description": "Редактировать XHTML и CSS внутри EPUB без преобразования в FB2"
+    },
     "file.save": {
       "label": "Со&хранить",
       "tooltip": "Сохранить",
@@ -1743,6 +1753,11 @@
       "label": "&Відкрити...",
       "tooltip": "Відкрити",
       "description": "Відкрити документ"
+    },
+    "file.openNativeEpub": {
+      "label": "Редагувати EPUB напряму...",
+      "tooltip": "Відкрити редактор EPUB",
+      "description": "Редагувати XHTML та CSS усередині EPUB без перетворення на FB2"
     },
     "file.save": {
       "label": "&Зберегти",

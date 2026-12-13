@@ -6,6 +6,7 @@
         "file.new",
         "file.newPackage",
         "file.open",
+        "file.openNativeEpub",
         "file.save",
         "file.saveAs",
         "file.validate",
