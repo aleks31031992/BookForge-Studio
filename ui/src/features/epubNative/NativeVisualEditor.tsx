@@ -22,21 +22,21 @@ function parse(source: string): XMLDocument | null {
 }
 
 function TextRun({
-  node,
+  value,
   disabled,
   onChange,
 }: {
-  node: Text;
+  value: string;
   disabled: boolean;
-  onChange: () => void;
+  onChange: (value: string) => void;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const element = ref.current;
-    if (element && element.textContent !== node.data && document.activeElement !== element) {
-      element.textContent = node.data;
+    if (element && element.textContent !== value && document.activeElement !== element) {
+      element.textContent = value;
     }
-  }, [node]);
+  }, [value]);
   return (
     <span
       ref={ref}
@@ -47,8 +47,7 @@ function TextRun({
         if (event.key === 'Enter') event.preventDefault();
       }}
       onInput={(event) => {
-        node.data = event.currentTarget.textContent ?? '';
-        onChange();
+        onChange(event.currentTarget.textContent ?? '');
       }}
     />
   );
@@ -78,9 +77,18 @@ export function NativeVisualEditor({
       return (
         <TextRun
           key={key}
-          node={data}
+          value={data.data}
           disabled={disabled}
-          onChange={() => onChange(new XMLSerializer().serializeToString(xml))}
+          onChange={(value) => {
+            const copy = xml.cloneNode(true) as XMLDocument;
+            let target: Node | undefined = copy.getElementsByTagNameNS(XHTML, 'body')[0];
+            for (const index of key.split('.')) {
+              target = target?.childNodes[Number(index)];
+            }
+            if (target?.nodeType !== Node.TEXT_NODE) return;
+            (target as Text).data = value;
+            onChange(new XMLSerializer().serializeToString(copy));
+          }}
         />
       );
     }
